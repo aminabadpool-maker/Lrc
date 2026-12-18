@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,7 +66,32 @@ int lrc_listen(LrcApp *app) {
     char recv_buf[8192], resp_buf[16384];
     for (;;) {
         int cli = accept(srv, NULL, NULL); if (cli < 0) continue;
-        ssize_t n = recv(cli, recv_buf, sizeof(recv_buf) - 1, 0); if (n <= 0) { close(cli); continue; } recv_buf[n] = '\0';
+        size_t total = 0;
+        int got_hdr_end = 0;
+        while (total < sizeof(recv_buf) - 1) {
+            ssize_t n = recv(cli, recv_buf + total, sizeof(recv_buf) - 1 - total, 0);
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                if (total > 0 && got_hdr_end) break;
+                total = 0;
+                break;
+            }
+            if (n == 0) break;
+            total += (size_t)n;
+            recv_buf[total] = 0;
+            for (size_t k = 0; k + 3 < total; k++) {
+                if ((unsigned char)recv_buf[k] == 13 &&
+                    (unsigned char)recv_buf[k + 1] == 10 &&
+                    (unsigned char)recv_buf[k + 2] == 13 &&
+                    (unsigned char)recv_buf[k + 3] == 10) {
+                    got_hdr_end = 1;
+                    break;
+                }
+            }
+            if (got_hdr_end) break;
+        }
+        if (total == 0) { close(cli); continue; }
+        ssize_t n = (ssize_t)total;
         LrcArena arena = {.buf = arena_mem, .cap = app->arena_size, .offset = 0, .alloc_count = 0};
         LrcRequest req; LrcResponse res = {.status = 404};
         if (lrc_parse_request(recv_buf, (size_t)n, &req) == 0) lrc_dispatch(app, &req, &res, &arena);
