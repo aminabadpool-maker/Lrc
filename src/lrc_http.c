@@ -150,7 +150,8 @@ static int lrc_wants_keep_alive(const char *hdr, size_t hdr_len) {
 }
 
 size_t lrc_expected_body_len(const char *hdr, size_t hdr_len) {
-    return lrc_parse_content_length(hdr, hdr_len);
+    size_t len = lrc_parse_content_length(hdr, hdr_len);
+    return len > 8192u ? 8192u : len;
 }
 
 int lrc_should_keep_alive(const char *hdr, size_t hdr_len) {
