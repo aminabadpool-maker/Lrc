@@ -24,7 +24,8 @@ int lrc_match_pattern(const char *pattern, const char *path, LrcKV *params, size
             const char *end = strchr(pp, '}'); if (!end) return 0;
             size_t klen = (size_t)(end - pp - 1); const char *se = strchr(sp, '/'); size_t vl = se ? (size_t)(se - sp) : strlen(sp);
             if (vl == 0) return 0;
-            if (params && idx < LRC_MAX_PARAMS && klen < sizeof(params[0].key) && vl < sizeof(params[0].val)) {
+            if (params) {
+                if (idx >= LRC_MAX_PARAMS || klen >= sizeof(params[0].key) || vl >= sizeof(params[0].val)) return 0;
                 memcpy(params[idx].key, pp + 1, klen); params[idx].key[klen] = '\0';
                 lrc_url_decode(sp, vl, params[idx].val, sizeof(params[0].val)); idx++;
             }

@@ -1,3 +1,18 @@
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+
+static int lrc_parse_port(const char *s, int fallback) {
+    if (!s || !*s) return fallback;
+    errno = 0;
+    char *end = NULL;
+    long v = strtol(s, &end, 10);
+    if (errno != 0 || end == s || *end != '\0' || v < 1 || v > 65535) {
+        return -1;
+    }
+    return (int)v;
+}
+
 #include "lrc.h"
 #include <stdio.h>
 
@@ -44,12 +59,12 @@ static int cors_mw(const LrcRequest *req, LrcResponse *res, LrcArena *arena) {
 
 static int lrc_resolve_port(int argc, char **argv) {
     if (argc > 1 && argv[1] && argv[1][0] != '\0') {
-        int p = atoi(argv[1]);
+        int p = lrc_parse_port(argv[1], -1);
         if (p > 0 && p < 65536) return p;
     }
     const char *env = getenv("LRC_PORT");
     if (env && env[0] != '\0') {
-        int p = atoi(env);
+        int p = lrc_parse_port(env, -1);
         if (p > 0 && p < 65536) return p;
     }
     return 8080;

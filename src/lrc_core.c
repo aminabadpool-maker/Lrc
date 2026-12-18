@@ -25,7 +25,7 @@ static int hex_val(char c) {
     return -1;
 }
 void lrc_url_decode(const char *src, size_t len, char *dst, size_t dst_cap) {
-    if (!dst || dst_cap == 0) return; size_t o = 0;
+    if (!dst || dst_cap == 0) return; if (!src && len > 0) { dst[0] = '\0'; return; } size_t o = 0;
     for (size_t i = 0; i < len && o + 1 < dst_cap; i++) {
         if (src[i] == '%' && i + 2 < len) {
             int hi = hex_val(src[i + 1]), lo = hex_val(src[i + 2]);

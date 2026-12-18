@@ -46,13 +46,13 @@ int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
     if (memchr(raw, 0, raw_len) != NULL) return -1;
     const char *le = lrc_find_crlf(raw, raw_len); if (!le || (size_t)(le - raw) + 2 > raw_len) return -1;
     const char *s1 = memchr(raw, ' ', (size_t)(le - raw)); if (!s1) return -1;
-    size_t ml = (size_t)(s1 - raw); if (ml == 0 || ml >= sizeof(req->method)) return -1; memcpy(req->method, raw, ml);
+    size_t ml = (size_t)(s1 - raw); if (ml == 0 || ml >= sizeof(req->method)) return -1; memcpy(req->method, raw, ml); req->method[ml] = '\0';
     const char *s2 = memchr(s1 + 1, ' ', (size_t)(le - (s1 + 1))); if (!s2) return -1;
     size_t ul = (size_t)(s2 - (s1 + 1)); if (ul == 0) return -1;
     char uri[512]; if (ul >= sizeof(uri)) ul = sizeof(uri) - 1; memcpy(uri, s1 + 1, ul); uri[ul] = '\0';
     char *q = strchr(uri, '?'); if (q) { *q = '\0'; snprintf(req->query_raw, sizeof(req->query_raw), "%s", q + 1); parse_query(req->query_raw, req->query, LRC_MAX_QUERY, &req->query_count); }
     lrc_url_decode(uri, strlen(uri), req->path, sizeof(req->path));
-    size_t vl = (size_t)(le - (s2 + 1)); if (vl >= sizeof(req->version)) vl = sizeof(req->version) - 1; memcpy(req->version, s2 + 1, vl);
+    size_t vl = (size_t)(le - (s2 + 1)); if (vl >= sizeof(req->version)) vl = sizeof(req->version) - 1; memcpy(req->version, s2 + 1, vl); req->version[vl] = '\0';
     const char *cur = le + 2;
     int seen_cl = 0, seen_te = 0;
     size_t first_cl = 0;
@@ -119,7 +119,7 @@ size_t lrc_build_http_response(const LrcResponse *res, char *out, size_t out_cap
     int n = snprintf(out, out_cap, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n%sConnection: close\r\n\r\n", res->status, st, ct, res->body_len, res->extra_headers);
     if (n < 0 || (size_t)n >= out_cap) return 0; size_t hlen = (size_t)n;
     if (res->extra_headers[0] && (strchr(res->extra_headers, '\r') || strchr(res->extra_headers, '\n'))) return 0;
-    if (res->body && res->body_len > 0) { if (hlen + res->body_len >= out_cap) return 0; memcpy(out + hlen, res->body, res->body_len); hlen += res->body_len; out[hlen] = '\0'; }
+    if (res->body && res->body_len > 0) { if (res->body_len >= out_cap || hlen > out_cap - 1 - res->body_len) return 0; memcpy(out + hlen, res->body, res->body_len); hlen += res->body_len; out[hlen] = '\0'; }
     return hlen;
 }
 int lrc_listen(LrcApp *app) {
@@ -192,6 +192,8 @@ static size_t lrc_parse_content_length(const char *hdr, size_t hdr_len) {
                 v++;
             }
             if (!saw_digit) return 0;
+            while (v < p + line_len && (*v == ' ' || *v == '\t' || *v == '\r')) v++;
+            if (v != p + line_len) return 0;
             return val > LRC_MAX_BODY_LEN ? LRC_MAX_BODY_LEN : val;
         }
         if (!line_end) break;
@@ -207,8 +209,12 @@ static int lrc_wants_keep_alive(const char *hdr, size_t hdr_len) {
         const char *line_end = memchr(p, '\n', (size_t)(end - p));
         size_t line_len = line_end ? (size_t)(line_end - p) : (size_t)(end - p);
         if (line_len >= 11 && strncasecmp(p, "Connection:", 11) == 0) {
-            if (memmem(p, line_len, "close", 5)) return 0;
-            if (memmem(p, line_len, "keep-alive", 10)) return 1;
+            char tmp[128];
+            size_t n = line_len < sizeof(tmp) - 1 ? line_len : sizeof(tmp) - 1;
+            for (size_t i = 0; i < n; i++) tmp[i] = (char)tolower((unsigned char)p[i]);
+            tmp[n] = '\0';
+            if (strstr(tmp, "close")) return 0;
+            if (strstr(tmp, "keep-alive")) return 1;
         }
         if (!line_end) break;
         p = line_end + 1;
