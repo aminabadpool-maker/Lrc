@@ -110,7 +110,9 @@ int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
 size_t lrc_build_http_response(const LrcResponse *res, char *out, size_t out_cap) {
     /* LRC_CT_CRLF_GUARD_V1 */
     if (!res || !out || out_cap == 0) return 0;
-    if (strpbrk(res->content_type, "\r\n") != NULL) return 0;
+    for (const unsigned char *p = (const unsigned char *)res->content_type; *p; p++) {
+        if (*p == '\r' || *p == '\n' || *p < 0x20u) return 0;
+    }
 
     const char *st = (res->status == 200) ? "OK" : (res->status == 400) ? "Bad Request" : (res->status == 404) ? "Not Found" : (res->status == 405) ? "Method Not Allowed" : "Error";
     const char *ct = res->content_type[0] ? res->content_type : "application/json";
