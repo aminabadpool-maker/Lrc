@@ -44,3 +44,13 @@ Snapshot from Termux (`aarch64`) comparing `Lrc` (C11, 8 threads) against the Py
 - `thermal_zone20` (`camera-therm-usr`, `935488`) is excluded as an invalid/out-of-range reading.
 
 ![Lrc vs Python](docs/lrc_vs_python_visual.svg)
+
+## Why `Lrc` (C11) Instead of Heavy Frameworks (like Laravel)
+
+`Lrc` and full-stack web frameworks solve different problems:
+
+- **Where frameworks fit:** Rapid CRUD panels, built-in auth/ORM/queues, and standard business workflows where delivery speed matters more than runtime overhead.
+- **Where `Lrc` fits:** Tight memory budgets, zero runtime dependencies, predictable latency, and high-throughput workloads on constrained hardware (`aarch64` / Termux).
+- **Verified baseline (`main`):** ~20.6x throughput advantage over Python (~8.15M–8.20M vs ~395k–399k ops/s), ~3.5x lower peak RSS (~3.1 MB vs ~11 MB), and thermal tracking via `thermal_zone10` / `thermal_zone24` (see `docs/lrc_vs_python_visual.svg` and `docs/lrc_telemetry_summary.md`).
+
+Architecture rule of thumb: keep heavy UI/admin layers separate from the core C11 engine instead of forcing every request through framework overhead.
