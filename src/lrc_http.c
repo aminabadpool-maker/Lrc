@@ -1,3 +1,4 @@
+#include <signal.h>
 #define _POSIX_C_SOURCE 200809L
 #include "lrc.h"
 #include <arpa/inet.h>
@@ -50,6 +51,7 @@ size_t lrc_build_http_response(const LrcResponse *res, char *out, size_t out_cap
     return hlen;
 }
 int lrc_listen(LrcApp *app) {
+    signal(SIGPIPE, SIG_IGN);
     int srv = socket(AF_INET, SOCK_STREAM, 0); if (srv < 0) return -1;
     int opt = 1; setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
     struct sockaddr_in addr = {0}; addr.sin_family = AF_INET; addr.sin_addr.s_addr = htonl(INADDR_ANY); addr.sin_port = htons(app->port);

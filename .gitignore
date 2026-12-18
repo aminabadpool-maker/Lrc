@@ -3,5 +3,6 @@
 bench_brutal
 bench_brutal_ubsan
 bench_stress
+diag_audit
 lrcd
 sock_brutal
