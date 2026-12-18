@@ -36,11 +36,14 @@ static int lrc_has_ctl_or_nul(const char *s, size_t len) {
         unsigned char c = (unsigned char)s[i];
         if (c == 0 || (c < 0x20 && c != '\t')) return 1;
     }
+
     return 0;
 }
 
 int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
-    if (!raw || raw_len == 0 || !req) return -1; memset(req, 0, sizeof(*req));
+    /* LRC_NUL_GUARD_V1 */
+    if (!raw || raw_len == 0 || !req) return -1;
+    if (memchr(raw, 0, raw_len) != NULL) return -1;
     const char *le = lrc_find_crlf(raw, raw_len); if (!le || (size_t)(le - raw) + 2 > raw_len) return -1;
     const char *s1 = memchr(raw, ' ', (size_t)(le - raw)); if (!s1) return -1;
     size_t ml = (size_t)(s1 - raw); if (ml == 0 || ml >= sizeof(req->method)) return -1; memcpy(req->method, raw, ml);
@@ -81,6 +84,9 @@ int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
             }
             while (d < eol && (*d == ' ' || *d == '\t')) d++;
             if (!has_digit || d != eol) return -1;
+
+    /* LRC_CL_HDR_REJECT_V1 */
+    if (val > 8192u) return -1;
             if (!seen_cl) { seen_cl = 1; first_cl = val; }
             else if (first_cl != val) return -1;
         }
@@ -96,9 +102,16 @@ int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
     }
     if (seen_cl && seen_te) return -1;
     if (cur < raw + raw_len) { req->body = cur; req->body_len = (size_t)((raw + raw_len) - cur); }
+    /* LRC_CL_CAP_REJECT_V1 */
+    if (req->body_len > 8192u) return -1;
+
     return 0;
 }
 size_t lrc_build_http_response(const LrcResponse *res, char *out, size_t out_cap) {
+    /* LRC_CT_CRLF_GUARD_V1 */
+    if (!res || !out || out_cap == 0) return 0;
+    if (strpbrk(res->content_type, "\r\n") != NULL) return 0;
+
     const char *st = (res->status == 200) ? "OK" : (res->status == 400) ? "Bad Request" : (res->status == 404) ? "Not Found" : (res->status == 405) ? "Method Not Allowed" : "Error";
     const char *ct = res->content_type[0] ? res->content_type : "application/json";
     int n = snprintf(out, out_cap, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n%sConnection: close\r\n\r\n", res->status, st, ct, res->body_len, res->extra_headers);
