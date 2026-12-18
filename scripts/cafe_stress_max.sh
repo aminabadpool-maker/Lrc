@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+
+
 set -euo pipefail
 
 REPO_DIR="${LRC_DIR:-$HOME/Lrc}"
@@ -29,7 +31,9 @@ sample_thermal() {
         break
       fi
     done
-    echo "[THERM] ${label} ${ts} tz0_raw=${tz_val:-na}"
+    tz10_val=$(cat /sys/class/thermal/thermal_zone10/temp 2>/dev/null || echo na)
+    tz24_val=$(cat /sys/class/thermal/thermal_zone24/temp 2>/dev/null || echo na)
+    echo "[THERM] ${label} ${ts} tz0_raw=${tz_val:-na} tz10_cpu13=${tz10_val:-na} tz24_cpumax=${tz24_val:-na}"
   fi
 }
 
