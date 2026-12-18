@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" fill="#0f172a"/>
+  <text x="600" y="75" fill="#f8fafc" font-size="38" font-family="sans-serif" text-anchor="middle" font-weight="bold">Lrc (C11, 8 threads) vs Python</text>
+  <text x="600" y="120" fill="#94a3b8" font-size="22" font-family="sans-serif" text-anchor="middle">Ops: 60.0M (90.2%) vs 6.5M (9.8%) | Peak RSS: 3.1MB vs 10.9MB | Speed: ~20.6x</text>
+
+  <circle cx="330" cy="390" r="150" fill="#ef4444"/>
+  <path d="M 330 390 L 330 240 A 150 150 0 1 1 190.2 335.9 Z" fill="#22c55e"/>
+  <text x="330" y="590" fill="#e2e8f0" font-size="24" font-family="sans-serif" text-anchor="middle">Total Ops Share (66.5M)</text>
+
+  <circle cx="850" cy="390" r="150" fill="#f59e0b"/>
+  <path d="M 850 390 L 850 240 A 150 150 0 1 1 703.2 421.7 Z" fill="#38bdf8"/>
+  <text x="850" y="590" fill="#e2e8f0" font-size="24" font-family="sans-serif" text-anchor="middle">Peak RSS Share (Lrc 22%)</text>
+</svg>
