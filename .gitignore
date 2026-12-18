@@ -6,3 +6,4 @@ bench_stress
 diag_audit
 lrcd
 sock_brutal
+build_verify/
