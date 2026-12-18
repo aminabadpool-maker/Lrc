@@ -45,4 +45,8 @@ void lrc_url_decode(const char *src, size_t len, char *dst, size_t dst_cap);
 int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req);
 size_t lrc_build_http_response(const LrcResponse *res, char *out, size_t out_cap);
 int lrc_listen(LrcApp *app);
+
+/* HTTP framing helpers */
+size_t lrc_expected_body_len(const char *hdr, size_t hdr_len);
+int lrc_should_keep_alive(const char *hdr, size_t hdr_len);
 #endif

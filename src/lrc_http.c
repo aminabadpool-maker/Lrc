@@ -74,7 +74,11 @@ int lrc_listen(LrcApp *app) {
     }
 }
 
+#ifndef LRC_MAX_BODY_LEN
+#define LRC_MAX_BODY_LEN (16u * 1024u * 1024u)
+#endif
 static size_t lrc_parse_content_length(const char *hdr, size_t hdr_len) {
+    if (!hdr || hdr_len == 0) return 0;
     const char *p = hdr;
     const char *end = hdr + hdr_len;
     while (p < end) {
@@ -84,11 +88,18 @@ static size_t lrc_parse_content_length(const char *hdr, size_t hdr_len) {
             const char *v = p + 15;
             while (v < p + line_len && (*v == ' ' || *v == '\t')) v++;
             size_t val = 0;
+            int saw_digit = 0;
             while (v < p + line_len && isdigit((unsigned char)*v)) {
-                val = val * 10u + (size_t)(*v - '0');
+                size_t d = (size_t)(*v - '0');
+                saw_digit = 1;
+                if (val > (SIZE_MAX - d) / 10u) {
+                    return LRC_MAX_BODY_LEN;
+                }
+                val = val * 10u + d;
                 v++;
             }
-            return val;
+            if (!saw_digit) return 0;
+            return val > LRC_MAX_BODY_LEN ? LRC_MAX_BODY_LEN : val;
         }
         if (!line_end) break;
         p = line_end + 1;
