@@ -57,7 +57,8 @@ static int lrc_resolve_port(int argc, char **argv) {
 
 int main(int argc, char **argv) {
     LrcApp app;
-    lrc_init(&app, 8080);
+    int port = lrc_resolve_port(argc, argv);
+    lrc_init(&app, port);
     lrc_use(&app, cors_mw);
     lrc_get(&app, "/", home_ctrl);
     lrc_get(&app, "/ping", ping_ctrl);
