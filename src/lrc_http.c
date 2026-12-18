@@ -23,9 +23,25 @@ static void parse_query(const char *qs, LrcKV *out, size_t cap, size_t *cnt) {
         (*cnt)++; if (!amp) break; p = amp + 1;
     }
 }
+static const char *lrc_find_crlf(const char *buf, size_t len) {
+    if (!buf || len < 2) return NULL;
+    for (size_t i = 0; i + 1 < len; i++) {
+        if (buf[i] == '\r' && buf[i + 1] == '\n') return buf + i;
+    }
+    return NULL;
+}
+
+static int lrc_has_ctl_or_nul(const char *s, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c == 0 || (c < 0x20 && c != '\t')) return 1;
+    }
+    return 0;
+}
+
 int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
     if (!raw || raw_len == 0 || !req) return -1; memset(req, 0, sizeof(*req));
-    const char *le = strstr(raw, "\r\n"); if (!le || le >= raw + raw_len) return -1;
+    const char *le = lrc_find_crlf(raw, raw_len); if (!le || (size_t)(le - raw) + 2 > raw_len) return -1;
     const char *s1 = memchr(raw, ' ', (size_t)(le - raw)); if (!s1) return -1;
     size_t ml = (size_t)(s1 - raw); if (ml == 0 || ml >= sizeof(req->method)) return -1; memcpy(req->method, raw, ml);
     const char *s2 = memchr(s1 + 1, ' ', (size_t)(le - (s1 + 1))); if (!s2) return -1;
@@ -35,15 +51,50 @@ int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
     lrc_url_decode(uri, strlen(uri), req->path, sizeof(req->path));
     size_t vl = (size_t)(le - (s2 + 1)); if (vl >= sizeof(req->version)) vl = sizeof(req->version) - 1; memcpy(req->version, s2 + 1, vl);
     const char *cur = le + 2;
+    int seen_cl = 0, seen_te = 0;
+    size_t first_cl = 0;
     while (cur < raw + raw_len) {
-        const char *eol = strstr(cur, "\r\n"); if (!eol || eol > raw + raw_len) break; if (eol == cur) { cur = eol + 2; break; }
+        size_t rem = (size_t)((raw + raw_len) - cur);
+        const char *eol = lrc_find_crlf(cur, rem);
+        if (!eol) return -1;
+        if (eol == cur) { cur = eol + 2; break; }
+        if (*cur == ' ' || *cur == '\t') return -1; /* reject obs-fold */
         const char *col = memchr(cur, ':', (size_t)(eol - cur));
-        if (col && req->header_count < LRC_MAX_HEADERS) {
-            size_t kl = (size_t)(col - cur); const char *v = col + 1; while (v < eol && (*v == ' ' || *v == '\t')) v++; size_t vlen = (size_t)(eol - v);
-            if (kl < sizeof(req->headers[0].key) && vlen < sizeof(req->headers[0].val)) { LrcKV *h = &req->headers[req->header_count++]; memcpy(h->key, cur, kl); memcpy(h->val, v, vlen); }
+        if (!col || col == cur) return -1;
+        size_t kl = (size_t)(col - cur);
+        const char *v = col + 1;
+        while (v < eol && (*v == ' ' || *v == '\t')) v++;
+        size_t vlen = (size_t)(eol - v);
+        if (lrc_has_ctl_or_nul(cur, kl) || lrc_has_ctl_or_nul(v, vlen)) return -1;
+        if (kl == 17 && strncasecmp(cur, "Transfer-Encoding", 17) == 0) {
+            seen_te = 1;
+        } else if (kl == 14 && strncasecmp(cur, "Content-Length", 14) == 0) {
+            const char *d = v;
+            size_t val = 0;
+            int has_digit = 0;
+            while (d < eol && isdigit((unsigned char)*d)) {
+                size_t digit = (size_t)(*d - '0');
+                has_digit = 1;
+                if (val > (SIZE_MAX - digit) / 10u) return -1;
+                val = val * 10u + digit;
+                d++;
+            }
+            while (d < eol && (*d == ' ' || *d == '\t')) d++;
+            if (!has_digit || d != eol) return -1;
+            if (!seen_cl) { seen_cl = 1; first_cl = val; }
+            else if (first_cl != val) return -1;
         }
+        if (req->header_count < LRC_MAX_HEADERS) {
+            if (kl < sizeof(req->headers[0].key) && vlen < sizeof(req->headers[0].val)) {
+                LrcKV *h = &req->headers[req->header_count++];
+                memcpy(h->key, cur, kl); h->key[kl] = '\0';
+                memcpy(h->val, v, vlen); h->val[vlen] = '\0';
+            }
+        }
+        if ((size_t)(eol - raw) + 2 > raw_len) return -1;
         cur = eol + 2;
     }
+    if (seen_cl && seen_te) return -1;
     if (cur < raw + raw_len) { req->body = cur; req->body_len = (size_t)((raw + raw_len) - cur); }
     return 0;
 }
@@ -52,7 +103,8 @@ size_t lrc_build_http_response(const LrcResponse *res, char *out, size_t out_cap
     const char *ct = res->content_type[0] ? res->content_type : "application/json";
     int n = snprintf(out, out_cap, "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n%sConnection: close\r\n\r\n", res->status, st, ct, res->body_len, res->extra_headers);
     if (n < 0 || (size_t)n >= out_cap) return 0; size_t hlen = (size_t)n;
-    if (res->body && res->body_len > 0 && hlen + res->body_len < out_cap) { memcpy(out + hlen, res->body, res->body_len); hlen += res->body_len; out[hlen] = '\0'; }
+    if (res->extra_headers[0] && (strchr(res->extra_headers, '\r') || strchr(res->extra_headers, '\n'))) return 0;
+    if (res->body && res->body_len > 0) { if (hlen + res->body_len >= out_cap) return 0; memcpy(out + hlen, res->body, res->body_len); hlen += res->body_len; out[hlen] = '\0'; }
     return hlen;
 }
 int lrc_listen(LrcApp *app) {
