@@ -42,3 +42,5 @@ Snapshot from Termux (`aarch64`) comparing `Lrc` (C11, 8 threads) against the Py
 - `thermal_zone0` (`pm6125-tz`) stayed flat at `37000` (37.0°C) during runs and is not used as the sole throttling indicator.
 - `scripts/cafe_stress_max.sh` logs `tz0_raw`, `tz10_cpu13` (`cpu-1-3-usr`), and `tz24_cpumax` (`hepta-cpu-max-step`). In a `2000000`-round check, `tz10_cpu13` moved from `38.2°C` to `49.0°C` and `tz24_cpumax` from `37.8°C` to `49.8°C` without throughput collapse.
 - `thermal_zone20` (`camera-therm-usr`, `935488`) is excluded as an invalid/out-of-range reading.
+
+![Lrc vs Python](docs/lrc_vs_python_visual.svg)
