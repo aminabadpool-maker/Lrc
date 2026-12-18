@@ -36,13 +36,15 @@ int lrc_match_pattern(const char *pattern, const char *path, LrcKV *params, size
 }
 int lrc_dispatch(LrcApp *app, const LrcRequest *req, LrcResponse *res, LrcArena *arena) {
     app->total_requests++;
+    LrcKV params_scratch[LRC_MAX_PARAMS];
+    size_t param_count_scratch = 0;
     for (size_t i = 0; i < app->mw_count; i++) if (app->middlewares[i](req, res, arena) != 0) return res->status ? res->status : 403;
-    int matched = 0; LrcRequest *mr = (LrcRequest *)(uintptr_t)req;
+    int matched = 0;
     for (size_t i = 0; i < app->count; i++) {
         size_t pc = 0;
-        if (lrc_match_pattern(app->routes[i].pattern, req->path, mr->params, &pc)) {
-            matched = 1; mr->param_count = pc;
-            if (strcmp(app->routes[i].method, req->method) == 0) { res->status = 200; app->routes[i].handler(mr, res, arena); app->ok_200++; return 200; }
+        if (lrc_match_pattern(app->routes[i].pattern, req->path, params_scratch, &pc)) {
+            matched = 1; param_count_scratch = pc; (void)param_count_scratch;
+            if (strcmp(app->routes[i].method, req->method) == 0) { res->status = 200; app->routes[i].handler(req, res, arena); app->ok_200++; return 200; }
         }
     }
     if (matched) { app->method_405++; lrc_json(res, 405, "{\"error\":\"method_not_allowed\"}"); return 405; }

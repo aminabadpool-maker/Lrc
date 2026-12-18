@@ -40,7 +40,22 @@ static int cors_mw(const LrcRequest *req, LrcResponse *res, LrcArena *arena) {
     return 0;
 }
 
-int main(void) {
+#include <stdlib.h>
+
+static int lrc_resolve_port(int argc, char **argv) {
+    if (argc > 1 && argv[1] && argv[1][0] != '\0') {
+        int p = atoi(argv[1]);
+        if (p > 0 && p < 65536) return p;
+    }
+    const char *env = getenv("LRC_PORT");
+    if (env && env[0] != '\0') {
+        int p = atoi(env);
+        if (p > 0 && p < 65536) return p;
+    }
+    return 8080;
+}
+
+int main(int argc, char **argv) {
     LrcApp app;
     lrc_init(&app, 8080);
     lrc_use(&app, cors_mw);

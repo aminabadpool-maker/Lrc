@@ -1,3 +1,7 @@
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 #include <signal.h>
 #define _POSIX_C_SOURCE 200809L
 #include "lrc.h"
@@ -68,4 +72,50 @@ int lrc_listen(LrcApp *app) {
         else { app->bad_400++; lrc_json(&res, 400, "{\"error\":\"bad_request\"}"); }
         size_t rlen = lrc_build_http_response(&res, resp_buf, sizeof(resp_buf)); if (rlen > 0) send(cli, resp_buf, rlen, 0); close(cli);
     }
+}
+
+static size_t lrc_parse_content_length(const char *hdr, size_t hdr_len) {
+    const char *p = hdr;
+    const char *end = hdr + hdr_len;
+    while (p < end) {
+        const char *line_end = memchr(p, '\n', (size_t)(end - p));
+        size_t line_len = line_end ? (size_t)(line_end - p) : (size_t)(end - p);
+        if (line_len > 15 && strncasecmp(p, "Content-Length:", 15) == 0) {
+            const char *v = p + 15;
+            while (v < p + line_len && (*v == ' ' || *v == '\t')) v++;
+            size_t val = 0;
+            while (v < p + line_len && isdigit((unsigned char)*v)) {
+                val = val * 10u + (size_t)(*v - '0');
+                v++;
+            }
+            return val;
+        }
+        if (!line_end) break;
+        p = line_end + 1;
+    }
+    return 0;
+}
+
+static int lrc_wants_keep_alive(const char *hdr, size_t hdr_len) {
+    const char *p = hdr;
+    const char *end = hdr + hdr_len;
+    while (p < end) {
+        const char *line_end = memchr(p, '\n', (size_t)(end - p));
+        size_t line_len = line_end ? (size_t)(line_end - p) : (size_t)(end - p);
+        if (line_len >= 11 && strncasecmp(p, "Connection:", 11) == 0) {
+            if (memmem(p, line_len, "close", 5)) return 0;
+            if (memmem(p, line_len, "keep-alive", 10)) return 1;
+        }
+        if (!line_end) break;
+        p = line_end + 1;
+    }
+    return 0;
+}
+
+size_t lrc_expected_body_len(const char *hdr, size_t hdr_len) {
+    return lrc_parse_content_length(hdr, hdr_len);
+}
+
+int lrc_should_keep_alive(const char *hdr, size_t hdr_len) {
+    return lrc_wants_keep_alive(hdr, hdr_len);
 }
