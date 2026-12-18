@@ -1,4 +1,7 @@
 *.dSYM/
 *.o
+bench_brutal
+bench_brutal_ubsan
 bench_stress
 lrcd
+sock_brutal
