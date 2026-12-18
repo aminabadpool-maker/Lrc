@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+extern size_t lrc_expected_body_len(const char *hdr, size_t hdr_len);
+extern int lrc_should_keep_alive(const char *hdr, size_t hdr_len);
 static int g_fail = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { fprintf(stderr, "[FAIL] %s\n", (msg)); g_fail++; } else { printf("[PASS] %s\n", (msg)); } } while (0)
 static void dummy_ctrl(const LrcRequest *req, LrcResponse *res, LrcArena *arena) {
@@ -37,6 +39,16 @@ int main(void) {
     res.status = 404;
     CHECK(lrc_dispatch(&app, &req, &res, &a) == 200, "dispatch 200");
     lrc_free(&app);
+    const char *ka_hdr = "POST /api HTTP/1.1\r\nHost: x\r\nContent-Length: 42\r\nConnection: keep-alive\r\n\r\n";
+    const char *close_hdr = "GET / HTTP/1.1\r\nConnection: close\r\n\r\n";
+    const char *http10_ka = "GET / HTTP/1.0\r\nConnection: keep-alive\r\n\r\n";
+    const char *bad_cl = "POST / HTTP/1.1\r\nContent-Length: -5\r\n\r\n";
+    CHECK(lrc_expected_body_len(ka_hdr, strlen(ka_hdr)) == 42, "content-length parsed");
+    CHECK(lrc_should_keep_alive(ka_hdr, strlen(ka_hdr)) != 0, "http1.1 keep-alive");
+    CHECK(lrc_expected_body_len(close_hdr, strlen(close_hdr)) == 0, "missing content-length is 0");
+    CHECK(lrc_should_keep_alive(close_hdr, strlen(close_hdr)) == 0, "connection close honored");
+    CHECK(lrc_should_keep_alive(http10_ka, strlen(http10_ka)) != 0, "http1.0 keep-alive");
+    CHECK(lrc_expected_body_len(bad_cl, strlen(bad_cl)) == 0, "invalid content-length rejected");
     printf("SUMMARY failures=%d\\n", g_fail);
     return g_fail ? 1 : 0;
 }
