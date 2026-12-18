@@ -4,7 +4,11 @@
 
 static void set_json_resp(LrcDxCtx *ctx, int status, const char *body) {
     LrcResponse *res = ctx->res;
+    char saved_extra[sizeof(res->extra_headers)];
+    memcpy(saved_extra, res->extra_headers, sizeof(saved_extra));
+    saved_extra[sizeof(saved_extra) - 1] = '\0';
     memset(res, 0, sizeof(*res));
+    memcpy(res->extra_headers, saved_extra, sizeof(res->extra_headers));
     res->status = status;
     snprintf(res->content_type, sizeof(res->content_type), "application/json; charset=utf-8");
     res->body = body;

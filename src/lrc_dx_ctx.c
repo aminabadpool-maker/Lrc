@@ -3,7 +3,11 @@
 
 static void finalize_response(LrcResponse *res, int status, const char *ct, const char *body) {
     if (!res) return;
+    char saved_extra[sizeof(res->extra_headers)];
+    memcpy(saved_extra, res->extra_headers, sizeof(saved_extra));
+    saved_extra[sizeof(saved_extra) - 1] = '\0';
     memset(res, 0, sizeof(*res));
+    memcpy(res->extra_headers, saved_extra, sizeof(res->extra_headers));
     res->status = status;
     if (ct) {
         strncpy(res->content_type, ct, sizeof(res->content_type) - 1);
