@@ -40,6 +40,14 @@ static int lrc_has_ctl_or_nul(const char *s, size_t len) {
     return 0;
 }
 
+/* LRC_KIT_BODY_CAP_GUARD */
+#ifndef LRC_MAX_REQ_BODY_BYTES
+#define LRC_MAX_REQ_BODY_BYTES (16u * 1024u * 1024u)
+#endif
+static int lrc_body_len_exceeds_cap(size_t cl, size_t cap) {
+    return cl > cap;
+}
+
 int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
     /* LRC_NUL_GUARD_V1 */
     if (!raw || raw_len == 0 || !req) return -1;
@@ -101,6 +109,7 @@ int lrc_parse_request(const char *raw, size_t raw_len, LrcRequest *req) {
         cur = eol + 2;
     }
     if (seen_cl && seen_te) return -1;
+    if (seen_cl && lrc_body_len_exceeds_cap(first_cl, LRC_MAX_REQ_BODY_BYTES)) return -1;
     if (cur < raw + raw_len) { req->body = cur; req->body_len = (size_t)((raw + raw_len) - cur); }
     /* LRC_CL_CAP_REJECT_V1 */
     if (req->body_len > 8192u) return -1;
