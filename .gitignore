@@ -1,3 +1,4 @@
-lrcd
-*.o
 *.dSYM/
+*.o
+bench_stress
+lrcd
